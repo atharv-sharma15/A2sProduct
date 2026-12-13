@@ -14,6 +14,7 @@ export interface Collab {
   dueDate: string | null; // YYYY-MM-DD, when payment is due
   status: PaymentStatus;
   notes: string;
+  remindersPaused: boolean; // brand replied: no due-date reminders
   createdAt: string; // ISO
   paidAt: string | null; // ISO
   lastEmailedAt: string | null; // ISO
@@ -44,4 +45,10 @@ export interface Draft {
   body: string;
   source: "ai" | "template";
   note?: string | null;
+}
+
+export interface GmailStatus {
+  connected: boolean;
+  email: string | null;
+  configured: boolean;
 }

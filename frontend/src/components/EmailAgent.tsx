@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { api } from "@/lib/api";
 import { displayStatus, gmailComposeUrl, inr, mailtoUrl, todayISO, whatsappUrl } from "@/lib/format";
-import type { Collab, Draft, EmailIntent, EmailTone, Profile } from "@/lib/types";
+import type { Collab, Draft, EmailIntent, EmailTone, GmailStatus, Profile } from "@/lib/types";
 import { Chip, GhostButton, Label, PrimaryButton } from "./ui";
 
 const INTENTS: { id: EmailIntent; label: string }[] = [
@@ -20,13 +20,21 @@ export default function EmailAgent({
   profile,
   initialCollabId,
   initialInstruction = "",
+  gmail,
   onSent,
+  onSentViaGmail,
+  onConnectGmail,
 }: {
   collabs: Collab[];
   profile: Profile;
   initialCollabId?: string;
   initialInstruction?: string;
+  gmail: GmailStatus;
+  /** Opened in another app (Gmail compose, mail app, WhatsApp): we just record it. */
   onSent: (collabId: string) => void;
+  /** Sent by our backend from the creator's Gmail. */
+  onSentViaGmail: (updated: Collab) => void;
+  onConnectGmail: () => Promise<void>;
 }) {
   const first = collabs.find((c) => c.id === initialCollabId) ?? collabs[0];
   const [collabId, setCollabId] = useState(first?.id ?? "");
@@ -42,6 +50,8 @@ export default function EmailAgent({
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [copied, setCopied] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
   if (!collab) {
     return <p className="py-6 text-center text-muted">Add a brand collab first, then I can draft emails for it.</p>;
@@ -62,7 +72,40 @@ export default function EmailAgent({
     }
   }
 
+  async function sendViaGmail() {
+    if (!collab || sending) return;
+    setSending(true);
+    setErr("");
+    try {
+      const updated = await api.gmailSend(collab.id, subject, body);
+      setSentTo(collab.contactEmail);
+      onSentViaGmail(updated);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't send the email");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (sentTo) {
+    return (
+      <div className="py-8 text-center">
+        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-500/15 text-3xl text-emerald-400">✓</div>
+        <div className="display mt-4 text-4xl">
+          Sent<em>!</em>
+        </div>
+        <p className="mt-2 text-sm text-muted">
+          Your email to {sentTo} went out from {gmail.email}.
+          <br />
+          Replies will land in your Gmail inbox.
+        </p>
+        <p className="mt-4 text-xs text-muted">If they reply, tap “Brand replied” on the collab to stop reminders.</p>
+      </div>
+    );
+  }
+
   if (draft) {
+    const canSendDirect = Boolean(collab.contactEmail && gmail.connected);
     return (
       <div>
         <div className="flex items-center justify-between text-sm">
@@ -80,7 +123,16 @@ export default function EmailAgent({
         <Label>Message</Label>
         <textarea className="field min-h-64 resize-y text-[15px] leading-relaxed" value={body} onChange={(e) => setBody(e.target.value)} />
 
-        {collab.contactEmail ? (
+        {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
+
+        {canSendDirect ? (
+          <>
+            <PrimaryButton className="mt-5" onClick={sendViaGmail} disabled={sending || !subject.trim() || !body.trim()}>
+              {sending ? "Sending…" : "Send email ✉️"}
+            </PrimaryButton>
+            <p className="mt-2 text-center text-xs text-muted">Sends right away from {gmail.email}</p>
+          </>
+        ) : collab.contactEmail ? (
           <a
             href={gmailComposeUrl({ from: profile.email, to: collab.contactEmail, subject, body })}
             target="_blank"
@@ -93,10 +145,33 @@ export default function EmailAgent({
         ) : (
           <p className="mt-4 text-sm text-amber-200">No email saved for this brand. Send it on WhatsApp or copy it.</p>
         )}
-        <p className="mt-2 text-center text-xs text-muted">Opens a ready-to-send draft in {profile.email}</p>
+        {!canSendDirect && collab.contactEmail && (
+          <p className="mt-2 text-center text-xs text-muted">Opens a ready-to-send draft in {profile.email}</p>
+        )}
+        {!gmail.connected && gmail.configured && collab.contactEmail && (
+          <button
+            onClick={() => onConnectGmail().catch((e) => setErr(e instanceof Error ? e.message : "Couldn't open Google"))}
+            className="mt-4 flex w-full items-center justify-between rounded-2xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-left text-sm"
+          >
+            <span>
+              <span className="font-semibold">Send in one tap</span>
+              <br />
+              <span className="text-xs text-white/70">Connect your Gmail and we&apos;ll send it for you</span>
+            </span>
+            <span className="text-blue-300">Connect ›</span>
+          </button>
+        )}
 
         <div className="mt-4 grid grid-cols-3 gap-2">
-          {collab.contactEmail && (
+          {canSendDirect && (
+            <GhostButton
+              href={gmailComposeUrl({ from: gmail.email ?? profile.email, to: collab.contactEmail, subject, body })}
+              onClick={() => onSent(collab.id)}
+            >
+              Gmail draft
+            </GhostButton>
+          )}
+          {collab.contactEmail && !canSendDirect && (
             <GhostButton href={mailtoUrl(collab.contactEmail, subject, body)} onClick={() => onSent(collab.id)}>
               Mail app
             </GhostButton>

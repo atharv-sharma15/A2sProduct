@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Static HTML/JS in out/: packaged into the Android app by Capacitor (see capacitor.config.ts)
+  output: "export",
+  images: { unoptimized: true },
+  cacheComponents: false, // not supported with static export
   turbopack: {
     rules: {
       "*.css": {

@@ -1,26 +1,118 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import CollabDetail from "@/components/CollabDetail";
 import CollabForm from "@/components/CollabForm";
 import EmailAgent from "@/components/EmailAgent";
 import Home from "@/components/Home";
+import Login from "@/components/Login";
 import Onboarding from "@/components/Onboarding";
 import ProfileSetup from "@/components/ProfileSetup";
+import Settings from "@/components/Settings";
 import { Logo, Sheet } from "@/components/ui";
+import { api } from "@/lib/api";
+import { daysUntil, prettyDate } from "@/lib/format";
+import { connectGmail, GMAIL_MESSAGES, listenForGmailReturn } from "@/lib/gmailConnect";
+import { enablePush, getPushState, listenForNotificationTaps, setupPush, type PushState } from "@/lib/push";
 import { useAppStore } from "@/lib/store";
+import type { Collab } from "@/lib/types";
 
 type SheetState =
   | { kind: "none" }
   | { kind: "form"; id: string | null }
   | { kind: "detail"; id: string }
-  | { kind: "agent"; id?: string; instruction?: string };
+  | { kind: "agent"; id?: string; instruction?: string }
+  | { kind: "settings" };
+
+function Splash() {
+  return (
+    <main className="grid min-h-dvh place-items-center">
+      <div className="animate-pulse">
+        <Logo size={90} />
+      </div>
+    </main>
+  );
+}
 
 export default function Page() {
   const s = useAppStore();
   const [sheet, setSheet] = useState<SheetState>({ kind: "none" });
   const [editingProfile, setEditingProfile] = useState(false);
   const close = () => setSheet({ kind: "none" });
+  const [pushState, setPushState] = useState<PushState>("unsupported");
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  }, []);
+
+  const { ready, collabs, refreshGmail } = s;
+
+  // Notifications: set up once logged in (links this device to the account) and handle taps
+  useEffect(() => {
+    if (!ready) return;
+    setupPush()
+      .then(() => getPushState())
+      .then(setPushState)
+      .catch(() => setPushState("unsupported"));
+    return listenForNotificationTaps((id) => setSheet({ kind: "agent", id }));
+  }, [ready]);
+
+  // Tapping a web notification while the app was closed opens /?compose=<collabId>
+  useEffect(() => {
+    if (!ready) return;
+    const id = new URLSearchParams(window.location.search).get("compose");
+    if (!id) return;
+    window.history.replaceState(null, "", "/");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (collabs.some((c) => c.id === id)) setSheet({ kind: "agent", id });
+  }, [ready, collabs]);
+
+  // Coming back from Google's Gmail consent screen
+  useEffect(() => {
+    if (!ready) return;
+    return listenForGmailReturn((status) => {
+      showToast(GMAIL_MESSAGES[status] ?? GMAIL_MESSAGES.error);
+      refreshGmail().catch(() => {});
+    });
+  }, [ready, refreshGmail, showToast]);
+
+  async function turnOnReminders() {
+    try {
+      const state = await enablePush();
+      setPushState(state);
+      if (state === "on") showToast("🔔 Reminders on. We'll notify you when a payment is due.");
+      else if (state === "denied") showToast("Notifications are blocked. Allow them in your settings.");
+    } catch {
+      showToast("Couldn't turn on reminders. Please try again.");
+    }
+  }
+
+  /** After saving: act now if payment is already due, otherwise just save and close. */
+  function afterSave(saved: Collab) {
+    const days = saved.dueDate ? daysUntil(saved.dueDate) : null;
+    if (saved.status === "pending" && days !== null && days <= 0 && !saved.remindersPaused) {
+      setSheet({ kind: "detail", id: saved.id });
+      return;
+    }
+    close();
+    if (saved.status === "paid") showToast(`✓ ${saved.brandName} saved as paid`);
+    else if (days === null) showToast(`✓ ${saved.brandName} saved`);
+    else if (pushState === "on") showToast(`✓ Saved. We'll remind you on ${prettyDate(saved.dueDate)}.`);
+    else showToast(`✓ Saved. Turn on reminders to get notified on ${prettyDate(saved.dueDate)}.`);
+  }
+
+  // ---- screens before the home screen ----
+
+  if (!s.authChecked) return <Splash />;
+
+  if (!s.user) {
+    if (!s.onboarded) return <Onboarding onDone={s.setOnboarded} />;
+    return <Login onSignedIn={s.onSignedIn} />;
+  }
 
   if (s.error)
     return (
@@ -30,24 +122,19 @@ export default function Page() {
         <button onClick={s.retry} className="rounded-2xl bg-white px-6 py-3 font-bold text-black">
           Try again
         </button>
+        <button onClick={s.signOut} className="text-sm text-muted underline">
+          Log out
+        </button>
       </main>
     );
 
-  if (!s.ready)
-    return (
-      <main className="grid min-h-dvh place-items-center">
-        <div className="animate-pulse">
-          <Logo size={90} />
-        </div>
-      </main>
-    );
-
-  if (!s.onboarded && !s.profile) return <Onboarding onDone={s.setOnboarded} />;
+  if (!s.ready) return <Splash />;
 
   if (!s.profile || editingProfile)
     return (
       <ProfileSetup
         initial={s.profile}
+        prefill={{ name: s.user.name, email: s.user.email, handle: "" }}
         onBack={s.profile ? () => setEditingProfile(false) : undefined}
         onSave={async (p) => {
           await s.setProfile(p);
@@ -68,7 +155,9 @@ export default function Page() {
         onAdd={() => setSheet({ kind: "form", id: null })}
         onOpen={(c) => setSheet({ kind: "detail", id: c.id })}
         onAsk={(instruction) => setSheet({ kind: "agent", instruction })}
-        onProfile={() => setEditingProfile(true)}
+        onProfile={() => setSheet({ kind: "settings" })}
+        pushState={pushState}
+        onEnablePush={turnOnReminders}
       />
 
       <Sheet open={sheet.kind === "form"} onClose={close} title={editing ? "Edit collab" : "New brand collab"}>
@@ -76,8 +165,7 @@ export default function Page() {
           <CollabForm
             collab={editing}
             onSave={async (input, id) => {
-              const saved = await s.saveCollab(input, id);
-              setSheet({ kind: "detail", id: saved.id });
+              afterSave(await s.saveCollab(input, id));
             }}
           />
         )}
@@ -105,10 +193,50 @@ export default function Page() {
             profile={s.profile}
             initialCollabId={sheet.id}
             initialInstruction={sheet.instruction}
+            gmail={s.gmail}
             onSent={(id) => void s.markEmailed(id)}
+            onSentViaGmail={s.replaceCollab}
+            onConnectGmail={connectGmail}
           />
         )}
       </Sheet>
+
+      <Sheet open={sheet.kind === "settings"} onClose={close} title="Account">
+        {sheet.kind === "settings" && (
+          <Settings
+            user={s.user}
+            profile={s.profile}
+            gmail={s.gmail}
+            pushState={pushState}
+            onEditProfile={() => {
+              close();
+              setEditingProfile(true);
+            }}
+            onConnectGmail={connectGmail}
+            onDisconnectGmail={async () => {
+              await api.gmailDisconnect();
+              await s.refreshGmail();
+              showToast("Gmail disconnected");
+            }}
+            onEnablePush={turnOnReminders}
+            onSignOut={() => {
+              close();
+              s.signOut();
+            }}
+            onDeleteAccount={async () => {
+              await s.deleteAccount();
+              close();
+              showToast("Your account and data have been deleted.");
+            }}
+          />
+        )}
+      </Sheet>
+
+      {toast && (
+        <div className="animate-fade-in fixed inset-x-0 top-4 z-[60] mx-auto w-fit max-w-[90%] rounded-2xl border border-white/15 bg-[#111318]/95 px-4 py-3 text-center text-sm font-semibold shadow-2xl backdrop-blur">
+          {toast}
+        </div>
+      )}
     </>
   );
 }

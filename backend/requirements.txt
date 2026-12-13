@@ -3,3 +3,7 @@ uvicorn[standard]>=0.30
 pydantic>=2.7
 anthropic>=1.0
 python-dotenv>=1.0
+pywebpush>=2.0
+firebase-admin>=7.0
+google-auth-oauthlib>=1.2
+requests>=2.31

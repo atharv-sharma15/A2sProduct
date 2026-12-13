@@ -1,36 +1,88 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { api } from "./api";
-import type { Collab, CollabInput, Profile } from "./types";
+import { ApiError, api } from "./api";
+import { currentUser, signOut as authSignOut, type AuthUser } from "./auth";
+import type { Collab, CollabInput, GmailStatus, Profile } from "./types";
 
-// Only the "seen the intro" flag stays in the browser; everything else lives in the FastAPI backend.
+// Only the "seen the intro" flag stays on the device; everything else lives in the backend.
 const ONBOARDED_KEY = "a2s.onboarded.v1";
 
 export function useAppStore() {
+  const [authChecked, setAuthChecked] = useState(false);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [collabs, setCollabs] = useState<Collab[]>([]);
   const [profile, setProfileState] = useState<Profile | null>(null);
   const [onboarded, setOnboardedState] = useState(false);
+  const [gmail, setGmail] = useState<GmailStatus>({ connected: false, email: null, configured: false });
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [p, cs] = await Promise.all([api.getProfile(), api.listCollabs()]);
+      const [p, cs, g] = await Promise.all([api.getProfile(), api.listCollabs(), api.gmailStatus()]);
       setProfileState(p);
       setCollabs(cs);
+      setGmail(g);
       setReady(true);
-    } catch {
-      setError("Can't reach the server. Is the backend running on port 8000?");
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        await authSignOut();
+        setUser(null);
+        return;
+      }
+      setError(e instanceof ApiError ? e.message : "Can't reach the server. Check your internet connection.");
     }
   }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setOnboardedState(localStorage.getItem(ONBOARDED_KEY) === "true");
-    load();
+    currentUser()
+      .then((u) => {
+        setUser(u);
+        if (u) load();
+      })
+      .catch(() => setUser(null))
+      .finally(() => setAuthChecked(true));
   }, [load]);
+
+  const onSignedIn = useCallback(
+    (u: AuthUser) => {
+      setUser(u);
+      setReady(false);
+      load();
+    },
+    [load],
+  );
+
+  const resetState = useCallback(() => {
+    setUser(null);
+    setReady(false);
+    setProfileState(null);
+    setCollabs([]);
+  }, []);
+
+  const signOut = useCallback(async () => {
+    await authSignOut();
+    resetState();
+  }, [resetState]);
+
+  const deleteAccount = useCallback(async () => {
+    await api.deleteAccount();
+    await authSignOut().catch(() => {});
+    localStorage.removeItem(ONBOARDED_KEY);
+    resetState();
+  }, [resetState]);
+
+  const refreshGmail = useCallback(async () => {
+    setGmail(await api.gmailStatus());
+  }, []);
+
+  const replaceCollab = useCallback((saved: Collab) => {
+    setCollabs((cs) => cs.map((c) => (c.id === saved.id ? saved : c)));
+  }, []);
 
   const saveCollab = useCallback(async (input: CollabInput, id?: string) => {
     const saved = id ? await api.updateCollab(id, input) : await api.createCollab(input);
@@ -43,10 +95,10 @@ export function useAppStore() {
     setCollabs((cs) => cs.filter((c) => c.id !== id));
   }, []);
 
-  const markEmailed = useCallback(async (id: string) => {
-    const saved = await api.markEmailed(id);
-    setCollabs((cs) => cs.map((c) => (c.id === id ? saved : c)));
-  }, []);
+  const markEmailed = useCallback(
+    async (id: string) => replaceCollab(await api.markEmailed(id)),
+    [replaceCollab],
+  );
 
   const setProfile = useCallback(async (p: Profile) => {
     setProfileState(await api.saveProfile(p));
@@ -58,8 +110,9 @@ export function useAppStore() {
   }, []);
 
   return {
-    ready, error, retry: load, collabs, profile, onboarded,
-    saveCollab, deleteCollab, markEmailed, setProfile, setOnboarded,
+    authChecked, user, onSignedIn, signOut, deleteAccount,
+    ready, error, retry: load, collabs, profile, onboarded, gmail, refreshGmail,
+    saveCollab, deleteCollab, markEmailed, replaceCollab, setProfile, setOnboarded,
   };
 }
 
@@ -75,5 +128,6 @@ export function toInput(c: Collab): CollabInput {
     dueDate: c.dueDate,
     status: c.status,
     notes: c.notes,
+    remindersPaused: c.remindersPaused,
   };
 }

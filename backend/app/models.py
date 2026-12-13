@@ -33,6 +33,7 @@ class CollabIn(CamelModel):
     due_date: Optional[date] = None
     status: PaymentStatus = "pending"
     notes: str = ""
+    reminders_paused: bool = False  # the brand replied: stop due-date reminders
 
 
 class Collab(CollabIn):
@@ -55,3 +56,36 @@ class Draft(CamelModel):
     body: str
     source: Literal["ai", "template"]
     note: Optional[str] = None
+
+
+class PushKeys(BaseModel):
+    p256dh: str
+    auth: str
+
+
+class PushSubscription(BaseModel):
+    """The browser's PushSubscription.toJSON() shape."""
+
+    endpoint: str
+    expirationTime: Optional[float] = None
+    keys: PushKeys
+
+
+class FcmToken(BaseModel):
+    token: str
+
+
+class GmailStatus(CamelModel):
+    connected: bool
+    email: Optional[str] = None
+    configured: bool = True  # False when the server has no Google OAuth client set up
+
+
+class GmailAuthRequest(CamelModel):
+    platform: Literal["web", "android"] = "web"
+
+
+class SendEmailRequest(CamelModel):
+    collab_id: str
+    subject: str = Field(min_length=1, max_length=300)
+    body: str = Field(min_length=1, max_length=20000)

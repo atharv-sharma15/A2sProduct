@@ -18,6 +18,7 @@ const EMPTY: CollabInput = {
   dueDate: null,
   status: "pending",
   notes: "",
+  remindersPaused: false,
 };
 
 export default function CollabForm({

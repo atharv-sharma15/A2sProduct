@@ -2,3 +2,6 @@
 __pycache__/
 *.db
 .env
+*.pem
+token_key
+*.json

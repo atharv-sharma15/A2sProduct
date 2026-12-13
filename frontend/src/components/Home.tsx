@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import type { Collab, Profile } from "@/lib/types";
 import { displayStatus, dueLabel, inr, todayISO, type DisplayStatus } from "@/lib/format";
+import type { PushState } from "@/lib/push";
 import { BrandAvatar, Chip, StatusPill } from "./ui";
 
 type Filter = "all" | "pending" | "overdue" | "paid";
@@ -22,6 +23,8 @@ export default function Home({
   onOpen,
   onAsk,
   onProfile,
+  pushState,
+  onEnablePush,
 }: {
   profile: Profile;
   collabs: Collab[];
@@ -29,6 +32,8 @@ export default function Home({
   onOpen: (c: Collab) => void;
   onAsk: (instruction: string) => void;
   onProfile: () => void;
+  pushState: PushState;
+  onEnablePush: () => void;
 }) {
   const [filter, setFilter] = useState<Filter>("all");
   const [ask, setAsk] = useState("");
@@ -91,6 +96,23 @@ export default function Home({
             +
           </button>
         </div>
+
+        {(pushState === "off" || pushState === "denied") && (
+          <button
+            onClick={onEnablePush}
+            className="mx-auto mt-5 flex items-center gap-3 rounded-full border border-[#ff4d6d] bg-gradient-to-r from-[#5b1a8a] to-[#3a1670] py-2.5 pl-4 pr-3 text-left text-[13px] leading-tight"
+          >
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#ff4d6d]" />
+            <span>
+              {pushState === "denied" ? (
+                <>Notifications are blocked.<br />Allow them in browser settings</>
+              ) : (
+                <>Turn on reminders for<br />payment due dates</>
+              )}
+            </span>
+            <span className="text-[#ff4d6d]">›</span>
+          </button>
+        )}
 
         <div className="mt-6 grid grid-cols-2 gap-3">
           <div className="glass row-span-2 flex flex-col rounded-3xl p-4">
@@ -168,7 +190,7 @@ export default function Home({
                   </div>
                   <div className="flex flex-col items-end gap-1">
                     <div className="font-bold">{inr(c.amount)}</div>
-                    <StatusPill status={st} label={dueLabel(c, today)} />
+                    <StatusPill status={st} label={c.remindersPaused && st !== "paid" ? "Replied" : dueLabel(c, today)} />
                   </div>
                 </button>
               </li>

@@ -6,16 +6,20 @@ import { Label, PrimaryButton } from "./ui";
 
 export default function ProfileSetup({
   initial,
+  prefill,
   onSave,
   onBack,
 }: {
   initial: Profile | null;
+  /** Suggestions from the login (e.g. Google name and email) for a new profile. */
+  prefill?: Profile;
   onSave: (p: Profile) => Promise<void>;
   onBack?: () => void;
 }) {
-  const [name, setName] = useState(initial?.name ?? "");
-  const [email, setEmail] = useState(initial?.email ?? "");
-  const [handle, setHandle] = useState(initial?.handle ?? "");
+  const start = initial ?? prefill;
+  const [name, setName] = useState(start?.name ?? "");
+  const [email, setEmail] = useState(start?.email ?? "");
+  const [handle, setHandle] = useState(start?.handle ?? "");
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const valid = name.trim().length > 0 && /^\S+@\S+\.\S+$/.test(email.trim());

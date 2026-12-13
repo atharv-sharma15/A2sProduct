@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">A2S</string>
+    <string name="title_activity_main">A2S</string>
+    <string name="package_name">app.a2s.creator</string>
+    <string name="custom_url_scheme">app.a2s.creator</string>
+</resources>
