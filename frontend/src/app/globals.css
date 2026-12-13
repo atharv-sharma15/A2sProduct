@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-body);
+  --font-serif: var(--font-display);
+  --color-ink: #000000;
+  --color-panel: #0d0f14;
+  --color-line: #1f232d;
+  --color-muted: #8b93a7;
+  --color-brand: #1f5cff;
+  --color-brand-2: #3d7bff;
+}
+
+html,
+body {
+  background: #000;
+  color: #fff;
+}
+
+body {
+  font-family: var(--font-body), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Headline style from the reference: tight condensed serif */
+.display {
+  font-family: var(--font-display), Georgia, serif;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+  font-weight: 400;
+}
+
+/* Blue glow rising from the bottom of the screen */
+.glow-bottom {
+  background:
+    radial-gradient(120% 55% at 50% 100%, rgba(18, 52, 180, 0.85) 0%, rgba(6, 20, 80, 0.6) 35%, rgba(0, 0, 0, 0) 70%),
+    #000;
+}
+
+.glow-top {
+  background: linear-gradient(180deg, #2a63e8 0%, #1440b8 28%, #0a1f6b 55%, #050b22 80%, #000 100%);
+}
+
+.glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(12px);
+}
+
+.orb {
+  background: radial-gradient(circle at 35% 30%, #9cc0ff 0%, #2f6bff 35%, #0b2fb8 70%, #061a6b 100%);
+  box-shadow: 0 0 24px rgba(47, 107, 255, 0.8), inset 0 0 10px rgba(255, 255, 255, 0.35);
+}
+
+.field {
+  width: 100%;
+  border-radius: 1rem;
+  background: #0d0f14;
+  border: 1px solid #2a2f3b;
+  padding: 0.9rem 1rem;
+  color: #fff;
+  outline: none;
+  transition: border-color 0.15s;
+}
+.field:focus {
+  border-color: #3d7bff;
+}
+.field::placeholder {
+  color: #5d6578;
+}
+
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
+  50% { transform: translateY(-8px) rotate(var(--r, 0deg)); }
+}
+@keyframes blink {
+  50% { opacity: 0; }
+}
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.animate-slide-up { animation: slide-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.animate-fade-in { animation: fade-in 0.25s ease-out; }
+.animate-rise { animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-float { animation: float 4s ease-in-out infinite; }
+.caret { animation: blink 1s step-end infinite; }
+.animate-marquee { animation: marquee 28s linear infinite; }

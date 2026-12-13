@@ -1,0 +1,74 @@
+"use client";
+
+import { useState } from "react";
+import type { Profile } from "@/lib/types";
+import { Label, PrimaryButton } from "./ui";
+
+export default function ProfileSetup({
+  initial,
+  onSave,
+  onBack,
+}: {
+  initial: Profile | null;
+  onSave: (p: Profile) => Promise<void>;
+  onBack?: () => void;
+}) {
+  const [name, setName] = useState(initial?.name ?? "");
+  const [email, setEmail] = useState(initial?.email ?? "");
+  const [handle, setHandle] = useState(initial?.handle ?? "");
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState("");
+  const valid = name.trim().length > 0 && /^\S+@\S+\.\S+$/.test(email.trim());
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!valid) return;
+    setSaving(true);
+    setErr("");
+    try {
+      await onSave({ name: name.trim(), email: email.trim(), handle: handle.trim() });
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Couldn't save");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-black px-6 pb-8">
+      <div className="flex items-center gap-3 pt-6">
+        {onBack && (
+          <button onClick={onBack} className="grid h-11 w-11 place-items-center rounded-full bg-[#15171c] text-xl">
+            ←
+          </button>
+        )}
+        <span className="text-lg font-bold">{initial ? "Your profile" : "Set up"}</span>
+      </div>
+      <h1 className="display mt-8 text-[48px]">
+        First, tell us
+        <br />
+        <em>who you are.</em>
+      </h1>
+      <form onSubmit={submit} className="mt-6 flex flex-1 flex-col">
+        <Label>Your name</Label>
+        <input className="field" placeholder="e.g. Atharv Sharma" value={name} onChange={(e) => setName(e.target.value)} />
+        <Label>Your Gmail</Label>
+        <input
+          className="field"
+          type="email"
+          inputMode="email"
+          placeholder="you@gmail.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <p className="mt-2 text-xs text-muted">Emails open in this Gmail account, ready to send. We never send for you.</p>
+        <Label>Channel handle (optional)</Label>
+        <input className="field" placeholder="@yourhandle" value={handle} onChange={(e) => setHandle(e.target.value)} />
+        {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
+        <div className="flex-1" />
+        <PrimaryButton type="submit" disabled={!valid || saving} className="mt-8">
+          {saving ? "Saving…" : "Continue"}
+        </PrimaryButton>
+      </form>
+    </main>
+  );
+}
