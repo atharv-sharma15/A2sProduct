@@ -30,8 +30,12 @@ services:
         sync: false
       - key: VAPID_SUBJECT # mailto:you@yourdomain.com
         sync: false
-      - key: FIREBASE_SERVICE_ACCOUNT # the service account JSON, on one line
-        sync: false
+      # Checks logins. Public value: your Firebase project ID
+      - key: FIREBASE_PROJECT_ID
+        value: creatorai-12aad
+      # Optional for the website; needed later for Android push and full account deletion.
+      # Add it in Render → Environment when you have it (the service account JSON, on one line).
+      # - key: FIREBASE_SERVICE_ACCOUNT
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
