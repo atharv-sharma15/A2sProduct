@@ -199,10 +199,12 @@ async def push_register_fcm(body: FcmToken, user: User = Depends(current_user)) 
 @app.api_route("/api/cron/reminders", methods=["GET", "POST"])
 async def cron_reminders(authorization: str = Header(default="")) -> dict:
     """Called by a scheduler (e.g. cron-job.org every 10 minutes) with `Authorization: Bearer <CRON_SECRET>`."""
-    expected = os.getenv("CRON_SECRET", "")
+    expected = os.getenv("CRON_SECRET", "").strip()
     if not expected:
         raise HTTPException(404, "Not found")
-    if not secrets.compare_digest(authorization.encode(), f"Bearer {expected}".encode()):
+    # Tolerate copy-paste slips: extra spaces, line breaks, lowercase "bearer"
+    scheme, _, given = authorization.strip().partition(" ")
+    if scheme.lower() != "bearer" or not secrets.compare_digest(given.strip().encode(), expected.encode()):
         raise HTTPException(401, "Wrong cron secret")
     sent = await asyncio.to_thread(notify.check_and_notify)
     return {"ok": True, "sent": sent}
