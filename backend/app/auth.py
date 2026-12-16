@@ -16,6 +16,7 @@ from dataclasses import dataclass
 
 import firebase_admin
 from fastapi import Header, HTTPException
+from google.auth.credentials import AnonymousCredentials
 from firebase_admin import auth as fb_auth
 from firebase_admin import credentials
 
@@ -25,6 +26,11 @@ log = logging.getLogger(__name__)
 
 DEV_MODE = os.getenv("AUTH_DEV_MODE", "false").lower() == "true"
 _app: firebase_admin.App | None = None
+
+
+class _NoCredential(credentials.Base):
+    def get_credential(self):
+        return AnonymousCredentials()
 
 
 def firebase_app() -> firebase_admin.App | None:
@@ -38,7 +44,9 @@ def firebase_app() -> firebase_admin.App | None:
             cert = json.loads(sa) if sa.lstrip().startswith("{") else sa
             _app = firebase_admin.initialize_app(credentials.Certificate(cert))
         elif project:
-            _app = firebase_admin.initialize_app(options={"projectId": project})
+            # Checking ID tokens needs only the project ID and Google's public keys: don't look for
+            # Google Cloud credentials on the machine (there are none on a laptop or Render)
+            _app = firebase_admin.initialize_app(_NoCredential(), options={"projectId": project})
     return _app
 
 
@@ -69,7 +77,8 @@ def current_user(authorization: str = Header(default="")) -> User:
             claims = fb_auth.verify_id_token(token, app=app, clock_skew_seconds=10)
         except (fb_auth.ExpiredIdTokenError, fb_auth.RevokedIdTokenError):
             raise HTTPException(401, "Session expired, please log in again")
-        except Exception:
+        except Exception as e:
+            log.warning("Login rejected: %s: %s", type(e).__name__, e)
             raise HTTPException(401, "Invalid login")
         user = User(uid=claims["uid"], phone=claims.get("phone_number", ""), email=claims.get("email", ""))
 
