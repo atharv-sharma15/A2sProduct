@@ -1,4 +1,8 @@
-"""SQLite storage. Every row belongs to a user (their Firebase uid)."""
+"""Storage. Every row belongs to a user (their Firebase uid).
+
+Postgres when DATABASE_URL is set (production, e.g. Neon), otherwise a local SQLite file.
+The SQL is written once with `?` placeholders; the Postgres wrapper converts them.
+"""
 
 import os
 import sqlite3
@@ -11,6 +15,8 @@ from typing import Iterator, Optional
 from .models import Collab, CollabIn, Profile
 
 DB_PATH = Path(os.getenv("DB_PATH", Path(__file__).resolve().parent.parent / "data.db"))
+DATABASE_URL = os.getenv("DATABASE_URL", "")
+IS_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
 # Data from the single-user v1 belongs to this placeholder until the first person logs in.
 LEGACY_UID = "__legacy__"
@@ -85,8 +91,53 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+class _PgConnection:
+    """Makes a psycopg connection look like the sqlite3 one the queries below are written for."""
+
+    def __init__(self, conn):
+        self._conn = conn
+
+    def execute(self, sql: str, params: tuple | list = ()):
+        return self._conn.execute(sql.replace("?", "%s"), params or None)
+
+    def executescript(self, sql: str) -> None:
+        self._conn.execute(sql)
+
+
+_pool = None
+
+
+def _pg_pool():
+    global _pool
+    if _pool is None:
+        from psycopg.rows import dict_row
+        from psycopg_pool import ConnectionPool
+
+        _pool = ConnectionPool(
+            DATABASE_URL,
+            min_size=1,
+            max_size=5,
+            # prepare_threshold=None: works behind PgBouncer-style poolers (Neon's pooled URL)
+            kwargs={"row_factory": dict_row, "prepare_threshold": None},
+            check=ConnectionPool.check_connection,  # free hosts drop idle connections
+            open=True,
+        )
+    return _pool
+
+
+def close() -> None:
+    global _pool
+    if _pool is not None:
+        _pool.close()
+        _pool = None
+
+
 @contextmanager
-def connect() -> Iterator[sqlite3.Connection]:
+def connect() -> Iterator:
+    if IS_POSTGRES:
+        with _pg_pool().connection() as conn:  # commits on success, rolls back on error
+            yield _PgConnection(conn)
+        return
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     try:
@@ -103,7 +154,11 @@ def _columns(c: sqlite3.Connection, table: str) -> set[str]:
 def init_db() -> None:
     with connect() as c:
         c.executescript(SCHEMA)
-        # ---- migrations from earlier versions ----
+        if IS_POSTGRES:
+            # Postgres databases start from the current schema: nothing to migrate
+            c.execute("CREATE INDEX IF NOT EXISTS idx_collabs_user ON collabs(user_id)")
+            return
+        # ---- SQLite migrations from earlier versions ----
         cols = _columns(c, "collabs")
         for col, ddl in [
             ("user_id", "ALTER TABLE collabs ADD COLUMN user_id TEXT"),
@@ -176,7 +231,7 @@ def delete_user_data(uid: str) -> None:
 
 # ---- collabs ----
 
-def _row_to_collab(row: sqlite3.Row) -> Collab:
+def _row_to_collab(row) -> Collab:
     d = dict(row)
     d["reminders_paused"] = bool(d.get("reminders_paused"))
     return Collab(**d)
@@ -295,9 +350,10 @@ def save_gmail_account(uid: str, email: str, encrypted_refresh_token: str) -> No
         )
 
 
-def get_gmail_account(uid: str) -> Optional[sqlite3.Row]:
+def get_gmail_account(uid: str) -> Optional[dict]:
     with connect() as c:
-        return c.execute("SELECT * FROM gmail_accounts WHERE user_id = ?", (uid,)).fetchone()
+        row = c.execute("SELECT * FROM gmail_accounts WHERE user_id = ?", (uid,)).fetchone()
+    return dict(row) if row else None
 
 
 def delete_gmail_account(uid: str) -> None:
@@ -315,12 +371,12 @@ def save_oauth_state(state: str, uid: str, code_verifier: str, platform: str) ->
         )
 
 
-def pop_oauth_state(state: str) -> Optional[sqlite3.Row]:
+def pop_oauth_state(state: str) -> Optional[dict]:
     """Fetch and delete a pending Gmail connection; None if unknown or expired."""
     with connect() as c:
         row = c.execute("SELECT * FROM oauth_states WHERE state = ? AND expires_at >= ?", (state, now())).fetchone()
         c.execute("DELETE FROM oauth_states WHERE state = ?", (state,))
-    return row
+    return dict(row) if row else None
 
 
 def log_email(uid: str, collab_id: str, to: str, subject: str, message_id: str, thread_id: str) -> None:

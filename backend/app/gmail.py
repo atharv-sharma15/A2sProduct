@@ -67,6 +67,8 @@ def _cipher() -> Fernet:
     global _fernet
     if _fernet is None:
         key = os.getenv("TOKEN_ENCRYPTION_KEY")
+        if not key and db.IS_POSTGRES:
+            raise RuntimeError("Set TOKEN_ENCRYPTION_KEY (see README): a key file wouldn't survive restarts here")
         if not key:
             path = Path(db.DB_PATH).parent / "token_key"
             if not path.exists():

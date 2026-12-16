@@ -1,6 +1,7 @@
 """Due-date reminders sent as browser push notifications (Web Push + VAPID).
 
-A background loop checks every CHECK_INTERVAL_SECONDS. When a pending collab's payment due date has
+A check runs every CHECK_INTERVAL_SECONDS in the background, and/or whenever a scheduler (e.g. cron-job.org)
+calls POST /api/cron/reminders: free hosts sleep, so production relies on the scheduler. When a pending collab's payment due date has
 arrived (from NOTIFY_FROM_HOUR local time on the due day, or any time once it's overdue), every
 device of that collab's owner gets a notification: browsers through Web Push, the Android app
 through Firebase Cloud Messaging (needs FIREBASE_SERVICE_ACCOUNT). Tapping it opens the email agent
@@ -15,6 +16,7 @@ import logging
 import os
 from datetime import date, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from cryptography.hazmat.primitives import serialization
 from firebase_admin import messaging
@@ -27,10 +29,15 @@ from .drafting import inr, pretty
 log = logging.getLogger(__name__)
 
 KEY_PATH = Path(os.getenv("VAPID_KEY_PATH", db.DB_PATH.parent / "vapid_private.pem"))
+# On hosts without a lasting disk, give the key as a setting (see README) so it survives restarts
+VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "").strip()
 # Contact for the push services (required by the Web Push spec). Set it to your own address in production.
 VAPID_SUBJECT = os.getenv("VAPID_SUBJECT", "mailto:admin@example.com")
 CHECK_INTERVAL_SECONDS = int(os.getenv("CHECK_INTERVAL_SECONDS", "900"))
 NOTIFY_FROM_HOUR = int(os.getenv("NOTIFY_FROM_HOUR", "9"))
+# Due dates and NOTIFY_FROM_HOUR are read in this timezone (servers usually run on UTC)
+TIMEZONE = ZoneInfo(os.getenv("APP_TIMEZONE", "Asia/Kolkata"))
+REMINDER_LOOP = os.getenv("REMINDER_LOOP", "true").lower() == "true"
 
 _vapid: Vapid02 | None = None
 
@@ -39,8 +46,12 @@ def vapid() -> Vapid02:
     """Load the server's VAPID key pair, creating it on first run."""
     global _vapid
     if _vapid is None:
-        if KEY_PATH.exists():
+        if VAPID_PRIVATE_KEY:
+            _vapid = Vapid02.from_string(VAPID_PRIVATE_KEY)
+        elif KEY_PATH.exists():
             _vapid = Vapid02.from_file(str(KEY_PATH))
+        elif db.IS_POSTGRES:
+            raise RuntimeError("Set VAPID_PRIVATE_KEY (see README): a key file wouldn't survive restarts here")
         else:
             _vapid = Vapid02()
             _vapid.generate_keys()
@@ -121,7 +132,7 @@ def _payload(c: db.Collab, today: date) -> dict:
 
 def check_and_notify(now: datetime | None = None) -> int:
     """Notify for every collab whose due date has arrived. Returns notifications sent."""
-    now = now or datetime.now()
+    now = now or datetime.now(TIMEZONE)
     today = now.date()
     count = 0
     for uid, c in db.collabs_needing_notification(today.isoformat()):

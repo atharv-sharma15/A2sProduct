@@ -10,6 +10,7 @@ Never turn dev mode on for a server other people can reach.
 """
 
 import logging
+import json
 import os
 from dataclasses import dataclass
 
@@ -33,7 +34,9 @@ def firebase_app() -> firebase_admin.App | None:
         sa = os.getenv("FIREBASE_SERVICE_ACCOUNT")
         project = os.getenv("FIREBASE_PROJECT_ID")
         if sa:
-            _app = firebase_admin.initialize_app(credentials.Certificate(sa))
+            # A path to the JSON file (local), or the JSON itself (hosts without files, e.g. Render)
+            cert = json.loads(sa) if sa.lstrip().startswith("{") else sa
+            _app = firebase_admin.initialize_app(credentials.Certificate(cert))
         elif project:
             _app = firebase_admin.initialize_app(options={"projectId": project})
     return _app

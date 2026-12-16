@@ -6,7 +6,7 @@ import type { PushState } from "@/lib/push";
 import type { GmailStatus, Profile } from "@/lib/types";
 import { GhostButton, Label } from "./ui";
 
-const PRIVACY_URL = process.env.NEXT_PUBLIC_PRIVACY_URL || "#";
+const PRIVACY_URL = process.env.NEXT_PUBLIC_PRIVACY_URL || "/privacy";
 
 export default function Settings({
   user,

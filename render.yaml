@@ -1,0 +1,46 @@
+# Render Blueprint for the A2S backend (FastAPI). Render → New → Blueprint → pick this repo.
+# Values marked `sync: false` are asked for when you create it; see README → "Deploy the website".
+services:
+  - type: web
+    name: a2s-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.2
+      # Free servers sleep: reminders are triggered by cron-job.org calling /api/cron/reminders
+      - key: REMINDER_LOOP
+        value: "false"
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: AUTH_DEV_MODE
+        value: "false"
+      - key: CRON_SECRET
+        generateValue: true
+      # ---- fill these in ----
+      - key: DATABASE_URL # Neon → Connection string
+        sync: false
+      - key: TOKEN_ENCRYPTION_KEY # from `python -m app.keys`
+        sync: false
+      - key: VAPID_PRIVATE_KEY # from `python -m app.keys`
+        sync: false
+      - key: VAPID_SUBJECT # mailto:you@yourdomain.com
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT # the service account JSON, on one line
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI # https://<this service>.onrender.com/api/gmail/callback
+        sync: false
+      - key: FRONTEND_URL # https://<your app>.vercel.app
+        sync: false
+      - key: CORS_ORIGINS # https://<your app>.vercel.app,https://localhost,capacitor://localhost
+        sync: false
+      - key: ANTHROPIC_API_KEY # optional: without it, drafts use templates
+        sync: false

@@ -5,3 +5,4 @@ __pycache__/
 *.pem
 token_key
 *.json
+.neon

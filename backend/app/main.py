@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import secrets
 from contextlib import asynccontextmanager
 from datetime import date
 
@@ -10,7 +11,7 @@ from dotenv import load_dotenv
 load_dotenv()
 logging.basicConfig(level=logging.INFO)
 
-from fastapi import Depends, FastAPI, HTTPException, Response  # noqa: E402
+from fastapi import Depends, FastAPI, Header, HTTPException, Response  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import RedirectResponse  # noqa: E402
 
@@ -27,9 +28,11 @@ from .models import (  # noqa: E402
 async def lifespan(_: FastAPI):
     db.init_db()
     notify.vapid()  # create the push key pair on first run
-    task = asyncio.create_task(notify.reminder_loop())
+    task = asyncio.create_task(notify.reminder_loop()) if notify.REMINDER_LOOP else None
     yield
-    task.cancel()
+    if task:
+        task.cancel()
+    db.close()
 
 
 app = FastAPI(title="A2S Creator Collabs API", version="2.0.0", lifespan=lifespan)
@@ -189,6 +192,18 @@ async def push_subscribe(sub: PushSubscription, user: User = Depends(current_use
 async def push_register_fcm(body: FcmToken, user: User = Depends(current_user)) -> dict:
     """The Android app registers its Firebase Cloud Messaging token here."""
     db.save_subscription(user.uid, body.token, "{}", "fcm")
+    sent = await asyncio.to_thread(notify.check_and_notify)
+    return {"ok": True, "sent": sent}
+
+
+@app.api_route("/api/cron/reminders", methods=["GET", "POST"])
+async def cron_reminders(authorization: str = Header(default="")) -> dict:
+    """Called by a scheduler (e.g. cron-job.org every 10 minutes) with `Authorization: Bearer <CRON_SECRET>`."""
+    expected = os.getenv("CRON_SECRET", "")
+    if not expected:
+        raise HTTPException(404, "Not found")
+    if not secrets.compare_digest(authorization.encode(), f"Bearer {expected}".encode()):
+        raise HTTPException(401, "Wrong cron secret")
     sent = await asyncio.to_thread(notify.check_and_notify)
     return {"ok": True, "sent": sent}
 

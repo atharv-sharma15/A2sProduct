@@ -5,9 +5,12 @@ import { authAvailable, sendOtp, signInWithGoogle, verifyOtp, type AuthUser } fr
 import { devAuth } from "@/lib/firebase";
 import { PrimaryButton, Sheet } from "./ui";
 
-const TERMS_URL = process.env.NEXT_PUBLIC_TERMS_URL || "#";
-const PRIVACY_URL = process.env.NEXT_PUBLIC_PRIVACY_URL || "#";
+const TERMS_URL = process.env.NEXT_PUBLIC_TERMS_URL || "/terms";
+const PRIVACY_URL = process.env.NEXT_PUBLIC_PRIVACY_URL || "/privacy";
 const RESEND_SECONDS = 30;
+// Phone OTP needs Firebase's paid (Blaze) plan for real SMS. Off until NEXT_PUBLIC_PHONE_LOGIN=true;
+// dev mode always shows it (no SMS is sent there).
+const PHONE_LOGIN = process.env.NEXT_PUBLIC_PHONE_LOGIN === "true" || devAuth;
 
 export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser) => void; onBack?: () => void }) {
   const [phone, setPhone] = useState("");
@@ -82,11 +85,19 @@ export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser
         <span className="text-lg font-bold">Login/Sign Up</span>
       </div>
 
-      <h1 className="display mt-8 text-[48px]">
-        First, let&apos;s verify your
-        <br />
-        <em>phone number.</em>
-      </h1>
+      {PHONE_LOGIN ? (
+        <h1 className="display mt-8 text-[48px]">
+          First, let&apos;s verify your
+          <br />
+          <em>phone number.</em>
+        </h1>
+      ) : (
+        <h1 className="display mt-8 text-[48px]">
+          Track every deal.
+          <br />
+          <em>Get paid on time.</em>
+        </h1>
+      )}
 
       {!authAvailable() && (
         <p className="mt-4 rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
@@ -99,48 +110,60 @@ export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser
         </p>
       )}
 
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (validPhone && !sending) send();
-        }}
-        className="mt-6"
-      >
-        <div className="flex items-center gap-3 rounded-2xl border border-[#2a2f3b] bg-[#0d0f14] px-4 focus-within:border-[#3d7bff]">
-          <span className="font-bold">+91</span>
-          <span className="h-6 w-px bg-[#2a2f3b]" />
-          <input
-            type="tel"
-            inputMode="numeric"
-            autoComplete="tel-national"
-            maxLength={11}
-            placeholder="Enter Phone Number"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value.replace(/[^\d ]/g, ""))}
-            className="min-w-0 flex-1 bg-transparent py-4 text-white outline-none placeholder:text-[#5d6578]"
-          />
+      {PHONE_LOGIN && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (validPhone && !sending) send();
+          }}
+          className="mt-6"
+        >
+          <div className="flex items-center gap-3 rounded-2xl border border-[#2a2f3b] bg-[#0d0f14] px-4 focus-within:border-[#3d7bff]">
+            <span className="font-bold">+91</span>
+            <span className="h-6 w-px bg-[#2a2f3b]" />
+            <input
+              type="tel"
+              inputMode="numeric"
+              autoComplete="tel-national"
+              maxLength={11}
+              placeholder="Enter Phone Number"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value.replace(/[^\d ]/g, ""))}
+              className="min-w-0 flex-1 bg-transparent py-4 text-white outline-none placeholder:text-[#5d6578]"
+            />
+          </div>
+          {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
+
+          <p className="mt-10 text-[15px] leading-relaxed text-white/90">
+            By continuing, you agree to our{" "}
+            <a href={TERMS_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+              Terms of Service
+            </a>{" "}
+            and{" "}
+            <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+              Privacy Policy
+            </a>
+            .
+          </p>
+          <PrimaryButton type="submit" disabled={!validPhone || sending} className="mt-4">
+            {sending ? "Sending…" : "Send OTP 💬"}
+          </PrimaryButton>
+        </form>
+      )}
+
+      {PHONE_LOGIN ? (
+        <div className="my-6 flex items-center gap-3 text-xs text-muted">
+          <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
         </div>
-        {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
-
-        <p className="mt-10 text-[15px] leading-relaxed text-white/90">
-          By continuing, you agree to our{" "}
-          <a href={TERMS_URL} target="_blank" rel="noreferrer" className="font-bold underline">
-            Terms of Service
-          </a>{" "}
-          and{" "}
-          <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className="font-bold underline">
-            Privacy Policy
-          </a>
-          .
-        </p>
-        <PrimaryButton type="submit" disabled={!validPhone || sending} className="mt-4">
-          {sending ? "Sending…" : "Send OTP 💬"}
-        </PrimaryButton>
-      </form>
-
-      <div className="my-6 flex items-center gap-3 text-xs text-muted">
-        <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
-      </div>
+      ) : (
+        <>
+          <p className="mt-4 text-[15px] leading-relaxed text-white/70">
+            Sign in with the Google account you use for brand deals. You can send reminders from its Gmail later.
+          </p>
+          {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
+          <div className="flex-1" />
+        </>
+      )}
       <button
         onClick={google}
         className="flex w-full items-center justify-center gap-3 rounded-2xl border border-line bg-panel py-4 font-semibold transition active:scale-[0.98]"
@@ -153,6 +176,19 @@ export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser
         </svg>
         Continue with Google
       </button>
+      {!PHONE_LOGIN && (
+        <p className="mt-5 text-center text-sm leading-relaxed text-white/70">
+          By continuing, you agree to our{" "}
+          <a href={TERMS_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+            Terms of Service
+          </a>{" "}
+          and{" "}
+          <a href={PRIVACY_URL} target="_blank" rel="noreferrer" className="font-bold underline">
+            Privacy Policy
+          </a>
+          .
+        </p>
+      )}
 
       <div id="recaptcha" />
 
