@@ -34,9 +34,19 @@ export async function currentUser(): Promise<AuthUser | null> {
     return raw ? (JSON.parse(raw) as AuthUser) : null;
   }
   if (!firebaseConfigured) return null;
-  initFirebase();
+  await authReady();
   const { user } = await FirebaseAuthentication.getCurrentUser();
   return fromFirebase(user);
+}
+
+/**
+ * On a fresh page load (a refresh, or coming back from Google's Gmail screen) the browser SDK
+ * restores the saved login a moment later. Without waiting, the app sees "no user" and shows the
+ * login page. The Android app keeps its login natively, so only the browser needs this.
+ */
+async function authReady(): Promise<void> {
+  initFirebase();
+  if (!Capacitor.isNativePlatform()) await getAuth().authStateReady();
 }
 
 /** The token the backend checks on every request. */
@@ -47,6 +57,7 @@ export async function idToken(): Promise<string | null> {
   }
   if (!firebaseConfigured) return null;
   try {
+    await authReady();
     const { token } = await FirebaseAuthentication.getIdToken();
     return token || null;
   } catch {
@@ -82,19 +93,38 @@ export async function sendOtp(
   return new Promise(async (resolve, reject) => {
     await FirebaseAuthentication.addListener("phoneCodeSent", (e) => resolve({ verificationId: e.verificationId }));
     await FirebaseAuthentication.addListener("phoneVerificationCompleted", (e) => resolve({ user: fromFirebase(e.user) }));
-    await FirebaseAuthentication.addListener("phoneVerificationFailed", (e) => reject(new Error(otpError(e.message))));
+    await FirebaseAuthentication.addListener("phoneVerificationFailed", (e) => {
+      resetRecaptcha();
+      reject(new Error(otpError(`${e.code ?? ""} ${e.message}`)));
+    });
     try {
       if (Capacitor.isNativePlatform()) {
         await FirebaseAuthentication.signInWithPhoneNumber({ phoneNumber: phoneE164, resendCode: resend });
       } else {
-        recaptcha?.clear();
+        resetRecaptcha();
         recaptcha = new RecaptchaVerifier(getAuth(), recaptchaContainerId, { size: "invisible" });
         await FirebaseAuthentication.signInWithPhoneNumber({ phoneNumber: phoneE164, recaptchaVerifier: recaptcha });
       }
     } catch (e) {
-      reject(new Error(otpError(e instanceof Error ? e.message : String(e))));
+      resetRecaptcha();
+      reject(new Error(otpError(errText(e))));
     }
   });
+}
+
+/** A used or failed reCAPTCHA can't be reused: the next attempt gets a fresh one. */
+function resetRecaptcha() {
+  try {
+    recaptcha?.clear();
+  } catch {
+    /* already gone */
+  }
+  recaptcha = null;
+}
+
+function errText(e: unknown): string {
+  if (e && typeof e === "object" && "code" in e) return `${String((e as { code: unknown }).code)} ${String(e)}`;
+  return e instanceof Error ? e.message : String(e);
 }
 
 export async function verifyOtp(verificationId: string, code: string): Promise<AuthUser | null> {
@@ -107,16 +137,23 @@ export async function verifyOtp(verificationId: string, code: string): Promise<A
     const result = await FirebaseAuthentication.confirmVerificationCode({ verificationId, verificationCode: code });
     return fromFirebase(result.user);
   } catch (e) {
-    throw new Error(otpError(e instanceof Error ? e.message : String(e)));
+    throw new Error(otpError(errText(e)));
   }
 }
 
 function otpError(msg: string): string {
+  console.warn("Phone login error:", msg); // the real Firebase code, for debugging
   if (/invalid-verification-code|invalid code/i.test(msg)) return "That code isn't right. Check the SMS and try again.";
-  if (/code-expired|expired/i.test(msg)) return "That code has expired. Tap resend.";
+  if (/code-expired|session-expired|expired/i.test(msg)) return "That code has expired. Tap resend.";
   if (/too-many-requests|quota/i.test(msg)) return "Too many attempts. Please wait a bit and try again.";
-  if (/invalid-phone-number/i.test(msg)) return "That phone number doesn't look right.";
-  return "Couldn't verify your number. Please try again.";
+  if (/invalid-phone-number|missing-phone-number/i.test(msg)) return "That phone number doesn't look right.";
+  if (/network-request-failed/i.test(msg)) return "No internet connection. Check it and try again.";
+  if (/captcha|app-credential|app-not-authorized/i.test(msg))
+    return "The security check didn't pass. Refresh the page and try again (open it in Chrome if it's inside another app).";
+  if (/error-code:-39|sms|operation-not-allowed|billing/i.test(msg))
+    return "We couldn't send an SMS to this number right now. Try again in a minute, or continue with Google.";
+  const code = msg.match(/auth\/[\w-]+/)?.[0];
+  return `Couldn't verify your number. Please try again.${code ? ` (${code})` : ""}`;
 }
 
 export async function signOut(): Promise<void> {
