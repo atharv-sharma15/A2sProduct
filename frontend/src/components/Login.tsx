@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { authAvailable, sendOtp, signInWithGoogle, verifyOtp, type AuthUser } from "@/lib/auth";
 import { devAuth } from "@/lib/firebase";
-import { PrimaryButton, Sheet } from "./ui";
+import { LightWave, PrimaryButton, Sheet } from "./ui";
 
 const TERMS_URL = process.env.NEXT_PUBLIC_TERMS_URL || "/terms";
 const PRIVACY_URL = process.env.NEXT_PUBLIC_PRIVACY_URL || "/privacy";
@@ -75,24 +75,25 @@ export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-black px-6 pb-8">
-      <div className="flex items-center gap-3 pt-6">
+    <main className="relative isolate mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-hidden bg-black px-6 pb-8">
+      <LightWave top="-6%" dim />
+      <div className="relative flex items-center gap-3 pt-6">
         {onBack && (
-          <button onClick={onBack} className="grid h-11 w-11 place-items-center rounded-full bg-[#15171c] text-xl" aria-label="Back">
+          <button onClick={onBack} className="glass grid h-11 w-11 place-items-center rounded-full text-xl transition hover:bg-white/15" aria-label="Back">
             ←
           </button>
         )}
-        <span className="text-lg font-bold">Login/Sign Up</span>
+        <span className="text-[11px] font-bold uppercase tracking-[0.3em] text-white/60">Login / Sign up</span>
       </div>
 
       {PHONE_LOGIN ? (
-        <h1 className="display mt-8 text-[48px]">
+        <h1 className="animate-rise relative mt-auto pt-24 display text-[48px]">
           First, let&apos;s verify your
           <br />
           <em>phone number.</em>
         </h1>
       ) : (
-        <h1 className="display mt-8 text-[48px]">
+        <h1 className="animate-rise relative mt-auto pt-24 display text-[52px]">
           Track every deal.
           <br />
           <em>Get paid on time.</em>
@@ -105,7 +106,7 @@ export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser
         </p>
       )}
       {devAuth && (
-        <p className="mt-4 rounded-xl bg-blue-500/10 px-3 py-2 text-xs text-blue-200">
+        <p className="mt-4 rounded-xl bg-[#5b3cff]/10 px-3 py-2 text-xs text-[#cfc2ff]">
           Dev mode: no SMS is sent. Use any number and the code 123456.
         </p>
       )}
@@ -116,11 +117,11 @@ export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser
             e.preventDefault();
             if (validPhone && !sending) send();
           }}
-          className="mt-6"
+          className="animate-rise relative mt-6"
         >
-          <div className="flex items-center gap-3 rounded-2xl border border-[#2a2f3b] bg-[#0d0f14] px-4 focus-within:border-[#3d7bff]">
+          <div className="flex items-center gap-3 rounded-full border border-[#2a2a30] bg-[#111113]/90 px-5 backdrop-blur transition focus-within:border-[#8f6bff] focus-within:shadow-[0_0_0_4px_rgba(124,76,255,0.15)]">
             <span className="font-bold">+91</span>
-            <span className="h-6 w-px bg-[#2a2f3b]" />
+            <span className="h-6 w-px bg-white/15" />
             <input
               type="tel"
               inputMode="numeric"
@@ -129,7 +130,7 @@ export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser
               placeholder="Enter Phone Number"
               value={phone}
               onChange={(e) => setPhone(e.target.value.replace(/[^\d ]/g, ""))}
-              className="min-w-0 flex-1 bg-transparent py-4 text-white outline-none placeholder:text-[#5d6578]"
+              className="min-w-0 flex-1 bg-transparent py-4 text-white outline-none placeholder:text-[#5c5c66]"
             />
           </div>
           {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
@@ -225,7 +226,7 @@ export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser
           {left > 0 ? (
             <>Resend in {left}s</>
           ) : (
-            <button onClick={() => send(true)} disabled={sending} className="font-bold text-blue-300">
+            <button onClick={() => send(true)} disabled={sending} className="font-bold text-[#b9a6ff]">
               Resend OTP
             </button>
           )}

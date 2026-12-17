@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import type { Collab, Profile } from "@/lib/types";
 import { displayStatus, dueLabel, inr, todayISO, type DisplayStatus } from "@/lib/format";
 import type { PushState } from "@/lib/push";
-import { BrandAvatar, Chip, StatusPill } from "./ui";
+import { BrandAvatar, Chip, LightWave, StatusPill } from "./ui";
 
 type Filter = "all" | "pending" | "overdue" | "paid";
 
@@ -74,9 +74,10 @@ export default function Home({
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-black">
-      {/* Top: blue gradient with summary cards */}
-      <section className="glow-top px-5 pb-10 pt-5">
-        <div className="flex items-center justify-between">
+      {/* Top: violet light wave with summary cards */}
+      <section className="glow-top relative isolate overflow-hidden px-5 pb-10 pt-5">
+        <LightWave top="-12%" spark={false} dim />
+        <div className="relative flex items-center justify-between">
           <button
             onClick={onProfile}
             className="glass grid h-12 w-12 place-items-center rounded-full text-lg font-bold"
@@ -85,12 +86,12 @@ export default function Home({
             {first[0]?.toUpperCase()}
           </button>
           <div className="text-center">
-            <div className="text-xs text-white/70">Welcome back</div>
-            <div className="font-bold">{first} 👋</div>
+            <div className="text-[11px] uppercase tracking-[0.25em] text-white/50">Welcome back</div>
+            <div className="text-lg font-light">{first} 👋</div>
           </div>
           <button
             onClick={onAdd}
-            className="glass grid h-12 w-12 place-items-center rounded-full text-2xl"
+            className="glass grid h-12 w-12 place-items-center rounded-full text-2xl font-extralight transition hover:rotate-90 hover:bg-white/15"
             aria-label="Add collab"
           >
             +
@@ -100,9 +101,9 @@ export default function Home({
         {(pushState === "off" || pushState === "denied") && (
           <button
             onClick={onEnablePush}
-            className="mx-auto mt-5 flex items-center gap-3 rounded-full border border-[#ff4d6d] bg-gradient-to-r from-[#5b1a8a] to-[#3a1670] py-2.5 pl-4 pr-3 text-left text-[13px] leading-tight"
+            className="animate-rise relative mx-auto mt-5 flex items-center gap-3 rounded-full border border-[#8f6bff]/60 bg-[#5b3cff]/20 py-2.5 pl-4 pr-3 text-left text-[13px] leading-tight backdrop-blur"
           >
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#ff4d6d]" />
+            <span className="lp-spark h-2 w-2 shrink-0 rounded-full bg-white" />
             <span>
               {pushState === "denied" ? (
                 <>Notifications are blocked.<br />Allow them in browser settings</>
@@ -110,14 +111,14 @@ export default function Home({
                 <>Turn on reminders for<br />payment due dates</>
               )}
             </span>
-            <span className="text-[#ff4d6d]">›</span>
+            <span className="text-[#b9a6ff]">›</span>
           </button>
         )}
 
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <div className="glass row-span-2 flex flex-col rounded-3xl p-4">
-            <div className="text-[15px] text-white/85">Payments pending</div>
-            <div className="display mt-1 text-[44px] italic">{inr(stats.pending)}</div>
+        <div className="stagger relative mt-6 grid grid-cols-2 gap-3">
+          <div className="lp-violet row-span-2 flex flex-col rounded-3xl p-4 shadow-[0_20px_60px_rgba(91,60,255,0.35)]">
+            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/70">Pending</div>
+            <div className="display mt-2 text-[40px]">{inr(stats.pending)}</div>
             <div className="text-xs text-white/70">
               from {stats.pendingCount} brand{stats.pendingCount === 1 ? "" : "s"}
             </div>
@@ -127,22 +128,22 @@ export default function Home({
                 .filter(({ st }) => st !== "paid")
                 .slice(0, 4)
                 .map(({ c }) => (
-                  <div key={c.id} className="rounded-2xl ring-2 ring-[#0d2a8a]">
+                  <div key={c.id} className="rounded-2xl ring-2 ring-[#4a2cf0]">
                     <BrandAvatar name={c.brandName} size={36} />
                   </div>
                 ))}
             </div>
           </div>
-          <button onClick={() => setFilter("overdue")} className="glass rounded-3xl p-4 text-left">
-            <div className="text-[13px] text-white/85">Overdue</div>
-            <div className="display mt-1 text-3xl italic text-red-300">{inr(stats.overdue)}</div>
+          <button onClick={() => setFilter("overdue")} className="glass rounded-3xl p-4 text-left transition hover:bg-white/10">
+            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">Overdue</div>
+            <div className="display mt-2 text-3xl text-red-300">{inr(stats.overdue)}</div>
             <div className="mt-1 inline-block rounded-full bg-red-500/20 px-2 py-0.5 text-[11px] font-semibold text-red-200">
               {stats.overdueCount} to chase
             </div>
           </button>
-          <button onClick={() => setFilter("paid")} className="glass rounded-3xl p-4 text-left">
-            <div className="text-[13px] text-white/85">Received</div>
-            <div className="display mt-1 text-3xl italic text-emerald-300">{inr(stats.received)}</div>
+          <button onClick={() => setFilter("paid")} className="glass rounded-3xl p-4 text-left transition hover:bg-white/10">
+            <div className="text-[11px] font-bold uppercase tracking-[0.2em] text-white/60">Received</div>
+            <div className="display mt-2 text-3xl text-emerald-300">{inr(stats.received)}</div>
             <div className="mt-1 text-[11px] text-white/60">all time</div>
           </button>
         </div>
@@ -150,7 +151,7 @@ export default function Home({
 
       {/* Bottom panel */}
       <section className="relative -mt-6 flex flex-1 flex-col rounded-t-[32px] bg-black pb-36">
-        <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-[#2a2d35]" />
+        <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-white/15" />
         <div className="flex gap-2 overflow-x-auto px-5 pt-4">
           {(["all", "pending", "overdue", "paid"] as Filter[]).map((f) => (
             <Chip key={f} active={filter === f} onClick={() => setFilter(f)}>
@@ -161,25 +162,25 @@ export default function Home({
 
         {collabs.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center px-8 py-12 text-center">
-            <div className="text-lg text-white/90">Track your brand deals</div>
-            <div className="display mt-1 text-4xl">
+            <div className="text-[11px] uppercase tracking-[0.25em] text-white/50">Track your brand deals</div>
+            <div className="display mt-3 text-5xl">
               <em>like a</em> pro
             </div>
             <p className="mt-3 text-sm text-muted">
               Add a brand you&apos;ve worked with: contact, amount and due date. We&apos;ll tell you who to chase.
             </p>
-            <button onClick={onAdd} className="mt-6 rounded-2xl bg-white px-6 py-3 font-bold text-black">
+            <button onClick={onAdd} className="mt-8 rounded-full bg-white px-6 py-3.5 text-sm font-bold uppercase tracking-wider text-black transition hover:-translate-y-0.5 hover:shadow-[0_10px_40px_rgba(143,107,255,0.45)]">
               + Add your first collab
             </button>
           </div>
         ) : (
-          <ul className="mt-3 flex flex-col px-3">
+          <ul key={filter} className="stagger mt-3 flex flex-col px-3">
             {visible.length === 0 && <li className="py-10 text-center text-sm text-muted">Nothing here.</li>}
             {visible.map(({ c, st }) => (
               <li key={c.id}>
                 <button
                   onClick={() => onOpen(c)}
-                  className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left transition active:bg-white/5"
+                  className="flex w-full items-center gap-3 rounded-2xl border border-transparent px-2 py-3 text-left transition hover:border-white/10 hover:bg-white/[0.03] active:bg-white/5"
                 >
                   <BrandAvatar name={c.brandName} />
                   <div className="min-w-0 flex-1">
@@ -206,7 +207,7 @@ export default function Home({
                 <button
                   key={i}
                   onClick={() => onAsk(s.replace(/^\S+\s/, ""))}
-                  className="whitespace-nowrap rounded-xl border border-line bg-panel px-4 py-2.5 text-sm text-white/85"
+                  className="whitespace-nowrap rounded-full border border-white/10 bg-white/[0.03] px-4 py-2.5 text-sm font-light text-white/80 transition hover:border-[#8f6bff]/60"
                 >
                   {s}
                 </button>
@@ -218,16 +219,16 @@ export default function Home({
 
       {/* Ask the email agent */}
       <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 mx-auto max-w-md">
-        <div className="h-24 bg-gradient-to-t from-[#06123f] via-black/80 to-transparent" />
+        <div className="h-24 bg-gradient-to-t from-black via-black/85 to-transparent" />
         <form
           onSubmit={(e) => {
             e.preventDefault();
             onAsk(ask.trim());
             setAsk("");
           }}
-          className="pointer-events-auto -mt-14 bg-[#06123f] px-4 pb-6"
+          className="pointer-events-auto -mt-14 bg-black px-4 pb-6"
         >
-          <div className="flex items-center gap-3 rounded-3xl border border-white/15 bg-[#0b0f1c]/90 py-2.5 pl-5 pr-2.5">
+          <div className="flex items-center gap-3 rounded-full border border-[#8f6bff]/35 bg-[#111113]/90 py-2.5 pl-5 pr-2.5 shadow-[0_0_50px_rgba(91,60,255,0.25)] transition focus-within:border-[#8f6bff]">
             <input
               value={ask}
               onChange={(e) => setAsk(e.target.value)}

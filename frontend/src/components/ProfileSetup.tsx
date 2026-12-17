@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Profile } from "@/lib/types";
-import { Label, PrimaryButton } from "./ui";
+import { Label, LightWave, PrimaryButton } from "./ui";
 
 export default function ProfileSetup({
   initial,
@@ -38,21 +38,22 @@ export default function ProfileSetup({
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-black px-6 pb-8">
-      <div className="flex items-center gap-3 pt-6">
+    <main className="relative isolate mx-auto flex min-h-dvh w-full max-w-md flex-col overflow-hidden bg-black px-6 pb-8">
+      <LightWave top="-22%" spark={false} dim />
+      <div className="relative flex items-center gap-3 pt-6">
         {onBack && (
-          <button onClick={onBack} className="grid h-11 w-11 place-items-center rounded-full bg-[#15171c] text-xl">
+          <button onClick={onBack} className="glass grid h-11 w-11 place-items-center rounded-full text-xl transition hover:bg-white/15">
             ←
           </button>
         )}
-        <span className="text-lg font-bold">{initial ? "Your profile" : "Set up"}</span>
+        <span className="text-[11px] font-bold uppercase tracking-[0.3em] text-white/60">{initial ? "Your profile" : "Set up"}</span>
       </div>
-      <h1 className="display mt-8 text-[48px]">
+      <h1 className="animate-rise relative display mt-16 text-[48px]">
         First, tell us
         <br />
         <em>who you are.</em>
       </h1>
-      <form onSubmit={submit} className="mt-6 flex flex-1 flex-col">
+      <form onSubmit={submit} className="animate-rise relative mt-6 flex flex-1 flex-col">
         <Label>Your name</Label>
         <input className="field" placeholder="e.g. Atharv Sharma" value={name} onChange={(e) => setName(e.target.value)} />
         <Label>Your Gmail</Label>

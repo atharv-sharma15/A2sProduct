@@ -67,7 +67,7 @@ export default function CollabDetail({
       <div className="glass mt-5 rounded-3xl p-5">
         <div className="text-sm text-white/70">Amount</div>
         <div className="mt-1 flex items-end justify-between">
-          <div className="text-4xl font-extrabold tracking-tight">{inr(c.amount)}</div>
+          <div className="display text-[44px]">{inr(c.amount)}</div>
           <StatusPill status={st} label={dueLabel(c)} />
         </div>
       </div>
@@ -87,7 +87,7 @@ export default function CollabDetail({
               {c.remindersPaused ? "Reminders are paused for this collab" : "Tap to pause due-date reminders"}
             </span>
           </span>
-          <span className="text-xs font-semibold text-blue-300">{c.remindersPaused ? "Resume" : "Brand replied"}</span>
+          <span className="text-xs font-semibold text-[#b9a6ff]">{c.remindersPaused ? "Resume" : "Brand replied"}</span>
         </button>
       )}
 

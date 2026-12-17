@@ -50,14 +50,14 @@ export default function Settings({
   return (
     <div>
       <div className="glass flex items-center gap-4 rounded-3xl p-4">
-        <div className="grid h-14 w-14 place-items-center rounded-full bg-[#1f5cff] text-xl font-bold">
+        <div className="grid h-14 w-14 place-items-center rounded-full bg-gradient-to-br from-[#8f6bff] to-[#4527e8] text-xl font-light shadow-[0_8px_30px_rgba(91,60,255,0.5)]">
           {profile.name[0]?.toUpperCase()}
         </div>
         <div className="min-w-0 flex-1">
           <div className="truncate text-lg font-bold">{profile.name}</div>
           <div className="truncate text-sm text-muted">{user?.phone || user?.email || profile.email}</div>
         </div>
-        <button onClick={onEditProfile} className="text-sm font-semibold text-blue-300">
+        <button onClick={onEditProfile} className="text-sm font-semibold text-[#b9a6ff]">
           Edit
         </button>
       </div>
@@ -83,7 +83,7 @@ export default function Settings({
             {gmail.configured ? (
               <button
                 onClick={() => run("gmail", onConnectGmail)}
-                className="mt-3 w-full rounded-2xl bg-white py-3 font-bold text-black active:scale-[0.98]"
+                className="mt-3 w-full rounded-full bg-white py-3 text-sm font-bold uppercase tracking-wider text-black transition hover:shadow-[0_10px_40px_rgba(143,107,255,0.45)] active:scale-[0.98]"
               >
                 {busy === "gmail" ? "Opening Google…" : "Connect Gmail"}
               </button>
@@ -104,7 +104,7 @@ export default function Settings({
         ) : pushState === "unsupported" ? (
           <span className="text-xs text-muted">Not supported here</span>
         ) : (
-          <button onClick={onEnablePush} className="font-semibold text-blue-300">
+          <button onClick={onEnablePush} className="font-semibold text-[#b9a6ff]">
             Turn on
           </button>
         )}

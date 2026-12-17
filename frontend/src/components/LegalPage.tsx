@@ -6,7 +6,7 @@ export const UPDATED = "14 December 2026";
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="mx-auto min-h-dvh max-w-2xl px-6 py-10 text-white">
+    <main className="mx-auto min-h-dvh max-w-md px-6 py-10 text-white">
       <Link href="/" className="text-sm text-muted underline">
         ← Back to A2S
       </Link>

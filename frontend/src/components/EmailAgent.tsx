@@ -112,7 +112,7 @@ export default function EmailAgent({
           <span className="text-muted">
             To: <span className="text-white">{collab.contactEmail || collab.contactPhone}</span>
           </span>
-          <span className={`text-xs font-semibold ${draft.source === "ai" ? "text-blue-300" : "text-amber-300"}`}>
+          <span className={`text-xs font-semibold ${draft.source === "ai" ? "text-[#b9a6ff]" : "text-amber-300"}`}>
             {draft.source === "ai" ? "✨ AI draft" : "Template"}
           </span>
         </div>
@@ -138,7 +138,7 @@ export default function EmailAgent({
             target="_blank"
             rel="noreferrer"
             onClick={() => onSent(collab.id)}
-            className="mt-5 flex w-full items-center justify-center gap-2 rounded-2xl bg-white py-4 text-[17px] font-bold text-black active:scale-[0.98]"
+            className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-white py-4 text-sm font-bold uppercase tracking-wider text-black transition hover:-translate-y-0.5 hover:shadow-[0_10px_40px_rgba(143,107,255,0.45)] active:scale-[0.98]"
           >
             Open in Gmail →
           </a>
@@ -151,14 +151,14 @@ export default function EmailAgent({
         {!gmail.connected && gmail.configured && collab.contactEmail && (
           <button
             onClick={() => onConnectGmail().catch((e) => setErr(e instanceof Error ? e.message : "Couldn't open Google"))}
-            className="mt-4 flex w-full items-center justify-between rounded-2xl border border-blue-500/30 bg-blue-500/10 px-4 py-3 text-left text-sm"
+            className="mt-4 flex w-full items-center justify-between rounded-2xl border border-[#8f6bff]/35 bg-[#5b3cff]/10 px-4 py-3 text-left text-sm"
           >
             <span>
               <span className="font-semibold">Send in one tap</span>
               <br />
               <span className="text-xs text-white/70">Connect your Gmail and we&apos;ll send it for you</span>
             </span>
-            <span className="text-blue-300">Connect ›</span>
+            <span className="text-[#b9a6ff]">Connect ›</span>
           </button>
         )}
 
@@ -191,7 +191,7 @@ export default function EmailAgent({
             {copied ? "Copied ✓" : "Copy"}
           </GhostButton>
         </div>
-        <button onClick={() => setDraft(null)} className="mt-5 w-full py-2 text-sm font-semibold text-blue-300">
+        <button onClick={() => setDraft(null)} className="mt-5 w-full py-2 text-sm font-semibold text-[#b9a6ff]">
           ↺ Change options & redraft
         </button>
       </div>

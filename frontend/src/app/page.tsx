@@ -5,11 +5,13 @@ import CollabDetail from "@/components/CollabDetail";
 import CollabForm from "@/components/CollabForm";
 import EmailAgent from "@/components/EmailAgent";
 import Home from "@/components/Home";
+import Landing from "@/components/Landing";
 import Login from "@/components/Login";
 import Onboarding from "@/components/Onboarding";
 import ProfileSetup from "@/components/ProfileSetup";
 import Settings from "@/components/Settings";
 import { Logo, Sheet } from "@/components/ui";
+import { Capacitor } from "@capacitor/core";
 import { api } from "@/lib/api";
 import { daysUntil, prettyDate } from "@/lib/format";
 import { connectGmail, GMAIL_MESSAGES, listenForGmailReturn } from "@/lib/gmailConnect";
@@ -38,6 +40,7 @@ export default function Page() {
   const s = useAppStore();
   const [sheet, setSheet] = useState<SheetState>({ kind: "none" });
   const [editingProfile, setEditingProfile] = useState(false);
+  const [showLogin, setShowLogin] = useState(false);
   const close = () => setSheet({ kind: "none" });
   const [pushState, setPushState] = useState<PushState>("unsupported");
   const [toast, setToast] = useState<string | null>(null);
@@ -110,6 +113,19 @@ export default function Page() {
   if (!s.authChecked) return <Splash />;
 
   if (!s.user) {
+    // The website opens on the landing page; the Android app keeps its short intro.
+    if (!Capacitor.isNativePlatform()) {
+      if (!showLogin)
+        return (
+          <Landing
+            onStart={() => {
+              setShowLogin(true);
+              window.scrollTo(0, 0);
+            }}
+          />
+        );
+      return <Login onSignedIn={s.onSignedIn} onBack={() => setShowLogin(false)} />;
+    }
     if (!s.onboarded) return <Onboarding onDone={s.setOnboarded} />;
     return <Login onSignedIn={s.onSignedIn} />;
   }
@@ -119,7 +135,7 @@ export default function Page() {
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-8 text-center">
         <Logo size={90} />
         <p className="text-white/80">{s.error}</p>
-        <button onClick={s.retry} className="rounded-2xl bg-white px-6 py-3 font-bold text-black">
+        <button onClick={s.retry} className="rounded-full bg-white px-6 py-3 text-sm font-bold uppercase tracking-wider text-black">
           Try again
         </button>
         <button onClick={s.signOut} className="text-sm text-muted underline">
