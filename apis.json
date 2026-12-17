@@ -1,0 +1,134 @@
+{
+  "baseUrl": "http://localhost:8001",
+  "docs": "Interactive docs: http://localhost:8001/docs",
+  "auth": "Routes with \"auth\": true need the header 'Authorization: Bearer <Firebase ID token>'. With AUTH_DEV_MODE=true, the dev login token works instead.",
+  "source": "backend/app/main.py",
+  "apis": {
+    "health": [
+      {
+        "method": "GET",
+        "path": "/api/health",
+        "auth": false,
+        "description": "Checks that the backend is running. Returns {\"ok\": true}."
+      }
+    ],
+    "account": [
+      {
+        "method": "GET",
+        "path": "/api/profile",
+        "auth": true,
+        "description": "Gets the logged-in creator's profile (name, Gmail, handle). Returns null if the profile isn't set up yet."
+      },
+      {
+        "method": "PUT",
+        "path": "/api/profile",
+        "auth": true,
+        "description": "Creates or updates the creator's profile. The phone number is taken from the login."
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/me",
+        "auth": true,
+        "description": "Deletes the account and all of its data, disconnects Gmail and removes the Firebase user. Required by Google Play."
+      }
+    ],
+    "collabs": [
+      {
+        "method": "GET",
+        "path": "/api/collabs",
+        "auth": true,
+        "description": "Lists all of the creator's brand collabs (brand, contact, amount, due date, status)."
+      },
+      {
+        "method": "POST",
+        "path": "/api/collabs",
+        "auth": true,
+        "description": "Adds a new brand collab. Returns the saved collab."
+      },
+      {
+        "method": "PUT",
+        "path": "/api/collabs/{collab_id}",
+        "auth": true,
+        "description": "Edits a collab, for example marking it paid or noting that the brand replied. Returns 404 if the collab isn't found."
+      },
+      {
+        "method": "DELETE",
+        "path": "/api/collabs/{collab_id}",
+        "auth": true,
+        "description": "Deletes a collab. Returns 404 if the collab isn't found."
+      },
+      {
+        "method": "POST",
+        "path": "/api/collabs/{collab_id}/emailed",
+        "auth": true,
+        "description": "Records that the creator emailed this brand now, for example after sending from their own mail app instead of Gmail."
+      }
+    ],
+    "emailAgent": [
+      {
+        "method": "POST",
+        "path": "/api/draft",
+        "auth": true,
+        "description": "The AI email agent: writes an email (subject + body) for a collab, using the chosen type (payment reminder, follow-up, thank-you, custom), tone and note. Uses Claude when it's available, otherwise a built-in template."
+      }
+    ],
+    "gmail": [
+      {
+        "method": "GET",
+        "path": "/api/gmail/status",
+        "auth": true,
+        "description": "Tells whether the creator's Gmail is connected, which address it is, and whether Gmail is set up on the server."
+      },
+      {
+        "method": "POST",
+        "path": "/api/gmail/auth-url",
+        "auth": true,
+        "description": "Starts connecting Gmail: returns the Google consent-screen URL to open. Returns 503 if Gmail isn't set up on the server."
+      },
+      {
+        "method": "GET",
+        "path": "/api/gmail/callback",
+        "auth": false,
+        "description": "Google redirects here after the consent screen. Saves the Gmail tokens (encrypted) and sends the user back to the web or Android app."
+      },
+      {
+        "method": "POST",
+        "path": "/api/gmail/send",
+        "auth": true,
+        "description": "Sends an email draft to the brand from the creator's own Gmail, logs it and marks the collab as emailed. Returns 409 if Gmail isn't connected."
+      },
+      {
+        "method": "POST",
+        "path": "/api/gmail/disconnect",
+        "auth": true,
+        "description": "Revokes Gmail access and deletes the stored tokens."
+      }
+    ],
+    "notifications": [
+      {
+        "method": "GET",
+        "path": "/api/push/public-key",
+        "auth": false,
+        "description": "Returns the server's public VAPID key, which the browser needs before it can subscribe to Web Push."
+      },
+      {
+        "method": "POST",
+        "path": "/api/push/subscribe",
+        "auth": true,
+        "description": "Registers a browser for Web Push due-date reminders, then sends any reminders that are already due."
+      },
+      {
+        "method": "POST",
+        "path": "/api/push/fcm",
+        "auth": true,
+        "description": "Registers the Android app's Firebase Cloud Messaging token for reminders, then sends any reminders that are already due."
+      },
+      {
+        "method": "POST",
+        "path": "/api/push/test",
+        "auth": true,
+        "description": "Sends a test notification to all of the creator's devices to confirm that reminders work."
+      }
+    ]
+  }
+}
