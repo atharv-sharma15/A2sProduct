@@ -1,0 +1,77 @@
+# A local Postgres INSIDE the cluster, so you can practise without touching the real Neon database.
+# In production you would keep Neon (a managed database) and only run the API in Kubernetes.
+
+# 1. PersistentVolumeClaim: "give me 1 GB of disk that survives pod restarts".
+#    Without it, deleting the Postgres pod would delete all the data.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: creatorai
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 1Gi
+---
+# 2. Deployment: "always keep 1 Postgres pod running".
+#    (Real setups use a StatefulSet for databases; a Deployment with 1 replica is fine for learning.)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: creatorai
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate            # never run two Postgres pods on the same disk at once
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: creatorai
+            - name: POSTGRES_DB
+              value: creatorai
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: creatorai-secrets, key: POSTGRES_PASSWORD }
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:      # only send traffic once Postgres accepts connections
+            exec:
+              command: ["pg_isready", "-U", "creatorai"]
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: postgres-data
+---
+# 3. Service: a fixed name inside the cluster. The API connects to "postgres:5432",
+#    whatever the pod's changing IP address is.
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: creatorai
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432

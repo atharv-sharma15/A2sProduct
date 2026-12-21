@@ -1,0 +1,6 @@
+# A Namespace is a folder inside the cluster. Everything for this project lives in "creatorai",
+# so one command (kubectl delete namespace creatorai) cleans it all up.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: creatorai

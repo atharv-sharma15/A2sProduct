@@ -1,0 +1,22 @@
+# OPTIONAL. HorizontalPodAutoscaler: add API pods when they get busy, remove them when quiet.
+# "Keep average CPU around 70%, with between 2 and 5 pods."
+# Needs metrics-server in the cluster (see the README, step 8).
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: creatorai-api
+  namespace: creatorai
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: creatorai-api
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70

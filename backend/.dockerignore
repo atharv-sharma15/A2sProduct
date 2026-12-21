@@ -1,0 +1,13 @@
+# Files that must never be copied into the image: secrets, local data, the virtualenv.
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.db
+*.pem
+*.json
+token_key
+.neon
+Dockerfile
+.dockerignore

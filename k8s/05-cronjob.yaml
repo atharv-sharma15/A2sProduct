@@ -1,0 +1,29 @@
+# CronJob: the Kubernetes version of cron-job.org.
+# Every 10 minutes it starts a tiny pod that calls the reminders endpoint with the secret, then exits.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: reminders
+  namespace: creatorai
+spec:
+  schedule: "*/10 * * * *"       # minute hour day month weekday: "every 10 minutes"
+  concurrencyPolicy: Forbid       # never run two at once
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2             # retry a failed run at most twice
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: call-reminders
+              image: curlimages/curl:8.11.1
+              env:
+                - name: CRON_SECRET
+                  valueFrom:
+                    secretKeyRef: { name: creatorai-secrets, key: CRON_SECRET }
+              command:
+                - sh
+                - -c
+                - curl -fsS -X POST -H "Authorization: Bearer $CRON_SECRET" http://creatorai-api/api/cron/reminders

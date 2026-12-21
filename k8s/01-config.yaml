@@ -1,0 +1,17 @@
+# A ConfigMap holds settings that are NOT secret. Pods read them as environment variables.
+# (Secrets such as DATABASE_URL go in a Secret instead: see the README, step 4.)
+#
+# These values are for LEARNING ON YOUR MAC ONLY.
+# AUTH_DEV_MODE=true lets you call the API with "Authorization: Bearer dev:alice" instead of a real
+# Firebase login. Never turn it on in production.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: creatorai-config
+  namespace: creatorai
+data:
+  AUTH_DEV_MODE: "true"
+  REMINDER_LOOP: "false"          # reminders come from the CronJob (05-cronjob.yaml), like cron-job.org
+  APP_TIMEZONE: "Asia/Kolkata"
+  CORS_ORIGINS: "http://localhost:3000"
+  FRONTEND_URL: "http://localhost:3000"

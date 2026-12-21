@@ -1,0 +1,76 @@
+# The CreatorAI backend (FastAPI). This file does the job Render does for you today.
+
+# 1. Deployment: "always keep 2 copies (pods) of the API running".
+#    If one crashes, Kubernetes starts a new one. A new image version is rolled out one pod at a time.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: creatorai-api
+  namespace: creatorai
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0       # zero downtime: start a new pod before stopping an old one
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: creatorai-api
+  template:
+    metadata:
+      labels:
+        app: creatorai-api
+    spec:
+      # Init container: runs BEFORE the API starts and waits until Postgres is ready.
+      # Without it the API would crash on startup (init_db can't connect) and restart a few times.
+      initContainers:
+        - name: wait-for-postgres
+          image: postgres:16-alpine
+          command: ["sh", "-c", "until pg_isready -h postgres -p 5432; do echo waiting for postgres; sleep 2; done"]
+      containers:
+        - name: api
+          image: creatorai-api:1.0        # built on your Mac with `docker build` (README, step 3)
+          imagePullPolicy: IfNotPresent   # use the local image, don't download from the internet
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: creatorai-config    # non-secret settings (01-config.yaml)
+          env:
+            - name: DATABASE_URL          # secret settings, from the Secret you create in step 4
+              valueFrom:
+                secretKeyRef: { name: creatorai-secrets, key: DATABASE_URL }
+            - name: CRON_SECRET
+              valueFrom:
+                secretKeyRef: { name: creatorai-secrets, key: CRON_SECRET }
+          # Readiness probe: "is this pod ready for traffic?" If not, the Service skips it.
+          readinessProbe:
+            httpGet: { path: /api/health, port: 8000 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          # Liveness probe: "is this pod stuck?" If it fails 3 times, Kubernetes restarts it.
+          livenessProbe:
+            httpGet: { path: /api/health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          # Requests: what the scheduler reserves. Limits: the most it may use
+          # (512Mi is the same memory as Render's free plan).
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 512Mi }
+---
+# 2. Service: one stable address ("creatorai-api") in front of both pods.
+#    It load-balances: each request goes to one of the ready pods.
+apiVersion: v1
+kind: Service
+metadata:
+  name: creatorai-api
+  namespace: creatorai
+spec:
+  selector:
+    app: creatorai-api
+  ports:
+    - port: 80          # the Service's port
+      targetPort: 8000  # the container's port
