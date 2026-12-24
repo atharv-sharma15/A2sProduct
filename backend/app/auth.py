@@ -15,7 +15,8 @@ import os
 from dataclasses import dataclass
 
 import firebase_admin
-from fastapi import Header, HTTPException
+from fastapi import Depends, HTTPException
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from google.auth.credentials import AnonymousCredentials
 from firebase_admin import auth as fb_auth
 from firebase_admin import credentials
@@ -61,10 +62,16 @@ class User:
     email: str = ""
 
 
-def current_user(authorization: str = Header(default="")) -> User:
+# Reads "Authorization: Bearer <token>". Declared as a security scheme so the /docs page shows an
+# "Authorize" button (Swagger UI never sends a plain header parameter named Authorization).
+# auto_error=False: we return our own 401 message instead of FastAPI's default 403.
+bearer = HTTPBearer(auto_error=False, description="Firebase ID token (or dev:<name> in AUTH_DEV_MODE)")
+
+
+def current_user(creds: HTTPAuthorizationCredentials | None = Depends(bearer)) -> User:
     """FastAPI dependency: the logged-in user, or 401."""
-    scheme, _, token = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not token:
+    token = creds.credentials if creds else ""
+    if not token:
         raise HTTPException(401, "Please log in")
 
     if DEV_MODE and token.startswith("dev:"):
