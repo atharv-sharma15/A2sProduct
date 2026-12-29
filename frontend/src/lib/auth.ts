@@ -75,6 +75,30 @@ export async function signInWithGoogle(): Promise<AuthUser | null> {
 // ---- phone OTP ----
 
 let recaptcha: RecaptchaVerifier | null = null;
+let recaptchaContainer = "";
+
+/**
+ * Load and render the invisible reCAPTCHA ahead of time (browser only). Without this, clicking
+ * "Send OTP" first downloads Google's reCAPTCHA script and renders it, then runs the check, then
+ * asks Firebase for the SMS: all one after another. Call it when the login screen opens.
+ */
+export function prepareOtp(recaptchaContainerId: string): void {
+  if (devAuth || !firebaseConfigured || Capacitor.isNativePlatform() || recaptcha) return;
+  initFirebase();
+  recaptchaContainer = recaptchaContainerId;
+  const verifier = new RecaptchaVerifier(getAuth(), recaptchaContainerId, { size: "invisible" });
+  recaptcha = verifier;
+  verifier.render().catch(() => {
+    // e.g. offline: drop it, and sendOtp makes a fresh one on click
+    if (recaptcha === verifier) resetRecaptcha();
+  });
+}
+
+/** The login screen is closing: remove the reCAPTCHA so a later visit starts clean. */
+export function releaseOtp(): void {
+  recaptchaContainer = "";
+  resetRecaptcha();
+}
 
 /**
  * Send the OTP. Resolves with a verificationId once the SMS is sent, or with a signed-in user if
@@ -89,27 +113,38 @@ export async function sendOtp(
   if (devAuth) return { verificationId: "dev:" + phoneE164 };
   initFirebase();
   await FirebaseAuthentication.removeAllListeners();
+  if (!Capacitor.isNativePlatform()) prepareOtp(recaptchaContainerId); // no-op if already loaded (the usual case)
+  const used = recaptcha;
 
   return new Promise(async (resolve, reject) => {
     await FirebaseAuthentication.addListener("phoneCodeSent", (e) => resolve({ verificationId: e.verificationId }));
     await FirebaseAuthentication.addListener("phoneVerificationCompleted", (e) => resolve({ user: fromFirebase(e.user) }));
     await FirebaseAuthentication.addListener("phoneVerificationFailed", (e) => {
-      resetRecaptcha();
+      renewRecaptcha(used);
       reject(new Error(otpError(`${e.code ?? ""} ${e.message}`)));
     });
     try {
       if (Capacitor.isNativePlatform()) {
         await FirebaseAuthentication.signInWithPhoneNumber({ phoneNumber: phoneE164, resendCode: resend });
       } else {
-        resetRecaptcha();
-        recaptcha = new RecaptchaVerifier(getAuth(), recaptchaContainerId, { size: "invisible" });
-        await FirebaseAuthentication.signInWithPhoneNumber({ phoneNumber: phoneE164, recaptchaVerifier: recaptcha });
+        await FirebaseAuthentication.signInWithPhoneNumber({ phoneNumber: phoneE164, recaptchaVerifier: used! });
+        renewRecaptcha(used); // a used reCAPTCHA can't be reused: get the next one ready for "Resend"
       }
     } catch (e) {
-      resetRecaptcha();
+      renewRecaptcha(used);
       reject(new Error(otpError(errText(e))));
     }
   });
+}
+
+/**
+ * Replace a used or failed reCAPTCHA with a fresh, preloaded one. Only once per attempt: on the web a
+ * failed send both fires "phoneVerificationFailed" and returns normally.
+ */
+function renewRecaptcha(used: RecaptchaVerifier | null) {
+  if (Capacitor.isNativePlatform() || recaptcha !== used) return;
+  resetRecaptcha();
+  if (recaptchaContainer) prepareOtp(recaptchaContainer);
 }
 
 /** A used or failed reCAPTCHA can't be reused: the next attempt gets a fresh one. */

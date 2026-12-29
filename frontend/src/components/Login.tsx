@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { authAvailable, sendOtp, signInWithGoogle, verifyOtp, type AuthUser } from "@/lib/auth";
+import { authAvailable, prepareOtp, releaseOtp, sendOtp, signInWithGoogle, verifyOtp, type AuthUser } from "@/lib/auth";
 import { devAuth } from "@/lib/firebase";
 import { LightWave, PrimaryButton, Sheet } from "./ui";
 
@@ -25,6 +25,13 @@ export default function Login({ onSignedIn, onBack }: { onSignedIn: (u: AuthUser
 
   const digits = phone.replace(/\D/g, "");
   const validPhone = /^[6-9]\d{9}$/.test(digits);
+
+  // Load reCAPTCHA while the user is still typing their number, so "Send OTP" doesn't wait for it
+  useEffect(() => {
+    if (!PHONE_LOGIN) return;
+    prepareOtp("recaptcha");
+    return releaseOtp;
+  }, []);
 
   useEffect(() => {
     if (left <= 0) return;
